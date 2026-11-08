@@ -11,6 +11,12 @@
   margin: 0;
 }
 
+.recipe-header-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.5rem;
+}
+
 .recipe-form {
   display: flex;
   flex-direction: column;

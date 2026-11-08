@@ -46,6 +46,24 @@ impl RecipeBook {
     fn delete(&mut self, id: u64) {
         self.recipes.retain(|r| r.id != id);
     }
+
+    fn subset(&self, ids: &[u64]) -> Vec<Recipe> {
+        self.recipes
+            .iter()
+            .filter(|recipe| ids.is_empty() || ids.contains(&recipe.id))
+            .cloned()
+            .collect()
+    }
+
+    // imported recipes keep their content but get fresh ids so they can't
+    // collide with whatever already exists in this install
+    fn import(&mut self, recipes: Vec<Recipe>) -> usize {
+        let count = recipes.len();
+        for recipe in recipes {
+            self.add(recipe.title, recipe.ingredients, recipe.instructions, recipe.image);
+        }
+        count
+    }
 }
 
 fn path(app: &AppHandle) -> Result<PathBuf, String> {
@@ -105,6 +123,24 @@ pub fn delete_recipe(app: AppHandle, id: u64) -> Result<(), String> {
     save(&app, &book)
 }
 
+#[tauri::command]
+pub fn export_recipes(app: AppHandle, path: String, ids: Vec<u64>) -> Result<(), String> {
+    let book = load(&app)?;
+    let out = RecipeBook { recipes: book.subset(&ids) };
+    let raw = serde_json::to_string_pretty(&out).map_err(|e| e.to_string())?;
+    fs::write(path, raw).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn import_recipes(app: AppHandle, path: String) -> Result<usize, String> {
+    let raw = fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let incoming: RecipeBook = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+    let mut book = load(&app)?;
+    let count = book.import(incoming.recipes);
+    save(&app, &book)?;
+    Ok(count)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -148,5 +184,36 @@ mod tests {
         )
         .unwrap();
         assert_eq!(book.recipes[0].image, "");
+    }
+
+    #[test]
+    fn subset_returns_all_when_ids_is_empty() {
+        let book = book();
+        assert_eq!(book.subset(&[]).len(), 2);
+    }
+
+    #[test]
+    fn subset_returns_only_requested_recipes() {
+        let book = book();
+        let picked = book.subset(&[2]);
+        assert_eq!(picked.len(), 1);
+        assert_eq!(picked[0].title, "Toast");
+    }
+
+    #[test]
+    fn import_appends_with_fresh_ids() {
+        let mut book = book();
+        let incoming = vec![Recipe {
+            id: 1,
+            title: "Pie".into(),
+            ingredients: "apple".into(),
+            instructions: "bake".into(),
+            image: "data:image/png;base64,x".into(),
+        }];
+        assert_eq!(book.import(incoming), 1);
+        let imported = &book.recipes[2];
+        assert_eq!(imported.id, 3);
+        assert_eq!(imported.title, "Pie");
+        assert_eq!(imported.image, "data:image/png;base64,x");
     }
 }

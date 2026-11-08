@@ -2,14 +2,17 @@ import { useEffect, useState, type ComponentType } from "react";
 import "./App.css";
 import { HomeIcon } from "./icons/HomeIcon";
 import { RecipesIcon } from "./icons/RecipesIcon";
+import { StarIcon } from "./icons/StarIcon";
 import Home from "./views/Home";
 import Recipes from "./views/Recipes";
+import Ratings from "./views/Ratings";
 
-type View = "In the Pantry" | "Recipes";
+type View = "In the Pantry" | "Recipes" | "Ratings";
 
 const VIEWS: { title: View; icon: ComponentType }[] = [
 	{ title: "In the Pantry", icon: HomeIcon },
 	{ title: "Recipes", icon: RecipesIcon },
+	{ title: "Ratings", icon: StarIcon },
 ];
 
 function App() {
@@ -55,6 +58,7 @@ function App() {
 				<div hidden={view !== "Recipes"}>
 					<Recipes />
 				</div>
+				{view === "Ratings" && <Ratings />}
 			</main>
 		</>
 	);

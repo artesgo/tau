@@ -1,10 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { open, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import MDEditor from "@uiw/react-md-editor/nohighlight";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { DeleteIcon } from "../icons/DeleteIcon";
 import { EditIcon } from "../icons/EditIcon";
+import { ExportIcon } from "../icons/ExportIcon";
 import "./recipes.css";
 import { loadStock } from "./stock";
 
@@ -23,6 +25,13 @@ const NEW_ID = -1;
 type Draft = typeof EMPTY;
 
 const TASK_LINE = /^\s*[-*]\s*\[[ xX]\]\s*/;
+
+const JSON_FILTERS = [{ name: "Recipe JSON", extensions: ["json"] }];
+
+// recipe titles can contain characters a file name cannot
+function exportFileName(recipe: Recipe) {
+	return `${recipe.title.replace(/[^\w\- ]+/g, "").trim() || "recipe"}.json`;
+}
 
 // only markdown task list lines ("- [ ] item") count as ingredients
 function stockLines(ingredients: string, inStock: string[]) {
@@ -155,6 +164,29 @@ function Recipes() {
 	}, [quitPrompt]);
 
 	const refresh = () => invoke<Recipe[]>("get_recipes").then(setRecipes);
+
+	const exportRecipes = async (ids: number[], fileName: string) => {
+		try {
+			const path = await saveDialog({ defaultPath: fileName, filters: JSON_FILTERS });
+			if (!path) return;
+			await invoke("export_recipes", { path, ids });
+			setError("");
+		} catch (e) {
+			setError(String(e));
+		}
+	};
+
+	const importRecipes = async () => {
+		try {
+			const path = await open({ multiple: false, filters: JSON_FILTERS });
+			if (typeof path !== "string") return;
+			await invoke("import_recipes", { path });
+			setError("");
+			await refresh();
+		} catch (e) {
+			setError(String(e));
+		}
+	};
 
 	const updateForm = (patch: Partial<Draft>) => {
 		const next = { ...form, ...patch };
@@ -297,7 +329,11 @@ function Recipes() {
 					value={query}
 					onChange={(e) => setQuery(e.target.value)}
 				/>
-				<button onClick={openAdd}>Add recipe</button>
+				<div className="recipe-header-actions">
+					<button onClick={importRecipes}>Import</button>
+					<button onClick={() => exportRecipes([], "recipes.json")}>Export all</button>
+					<button onClick={openAdd}>Add recipe</button>
+				</div>
 			</div>
 			{error && <p className="error">{error}</p>}
 			{needle && !visible.length && <p>No recipes match.</p>}
@@ -334,6 +370,19 @@ function Recipes() {
 								{recipe.title || "Untitled"}
 							</button>
 							<div className="recipe-actions">
+								{!recipe.unsaved && (
+									<button
+										className="icon-button"
+										aria-label={`Export ${recipe.title || "untitled recipe"}`}
+										title="Export"
+										onClick={(e) => {
+											e.stopPropagation();
+											exportRecipes([recipe.id], exportFileName(recipe));
+										}}
+									>
+										<ExportIcon />
+									</button>
+								)}
 								<button
 									className="icon-button"
 									aria-label={`Edit ${recipe.title || "untitled recipe"}`}
