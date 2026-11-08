@@ -5,8 +5,8 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "r
 import { createPortal } from "react-dom";
 import { DeleteIcon } from "../icons/DeleteIcon";
 import { EditIcon } from "../icons/EditIcon";
-import { loadStock } from "./stock";
 import "./recipes.css";
+import { loadStock } from "./stock";
 
 type Recipe = {
 	id: number;
@@ -22,20 +22,40 @@ const NEW_ID = -1;
 
 type Draft = typeof EMPTY;
 
+const TASK_LINE = /^\s*[-*]\s*\[[ xX]\]\s*/;
+
+// only markdown task list lines ("- [ ] item") count as ingredients
+function stockLines(ingredients: string, inStock: string[]) {
+	return ingredients.split("\n").map((raw) => {
+		const match = raw.match(TASK_LINE);
+		const line = match ? raw.slice(match[0].length).trim().toLowerCase() : "";
+		return {
+			raw,
+			matched: !!match,
+			stocked:
+				!!match &&
+				inStock.some((name) => line.includes(name) || line.includes(name.replace(/s$/, ""))),
+		};
+	});
+}
+
 function stockStatus(ingredients: string, inStock: string[]) {
-	const lines = ingredients
-		.split("\n")
-		.map((line) => line.replace(/^[\s*+\-•\d.)]+/, "").trim().toLowerCase())
-		.filter(Boolean);
+	const lines = stockLines(ingredients, inStock).filter(({ matched }) => matched);
 	// shortcut: lines match on substrings with a trailing "s" ignored, so
 	// "bananas" matches "banana" but irregular plurals and quantities do not;
 	// parse ingredient names properly if that starts mattering.
-	const missing = lines.filter(
-		(line) =>
-			!inStock.some((name) => line.includes(name) || line.includes(name.replace(/s$/, ""))),
-	).length;
+	const missing = lines.filter(({ stocked }) => !stocked).length;
 	// recipes with no ingredient lines sort last instead of looking ready
 	return { missing: lines.length ? missing : Number.POSITIVE_INFINITY, total: lines.length };
+}
+
+// view modal ticks the task list boxes to match what is in stock
+function annotateStock(ingredients: string, inStock: string[]) {
+	return stockLines(ingredients, inStock)
+		.map(({ raw, matched, stocked }) =>
+			matched ? raw.replace(/\[[ xX]\]/, stocked ? "[x]" : "[ ]") : raw,
+		)
+		.join("\n");
 }
 
 // recipes.json holds the image inline, so downscale before base64-encoding it
@@ -79,6 +99,9 @@ function Recipes() {
 	const unsavedCount = Object.keys(drafts).length + (newDraft ? 1 : 0);
 	const hasUnsaved = unsavedCount > 0;
 
+	/**
+	 * gets recipes from storage
+	 */
 	useEffect(() => {
 		invoke<Recipe[]>("get_recipes")
 			.then(setRecipes)
@@ -279,7 +302,13 @@ function Recipes() {
 			{error && <p className="error">{error}</p>}
 			{needle && !visible.length && <p>No recipes match.</p>}
 			<ul className="recipe-list">
-				{visible.map((recipe) => (
+				{visible.map((recipe) => {
+					const stockBadge = recipe.total > 0 && (
+						<p className={recipe.missing ? "recipe-stock missing" : "recipe-stock"}>
+							{recipe.missing ? `Missing ${recipe.missing}` : "Ready to make"}
+						</p>
+					);
+					return (
 					<li
 						key={recipe.id}
 						className={recipe.unsaved ? "unsaved" : undefined}
@@ -291,11 +320,14 @@ function Recipes() {
 							</span>
 						)}
 						{recipe.image && (
-							<img
-								className="recipe-image"
-								src={recipe.image}
-								alt={recipe.title || "Recipe"}
-							/>
+							<div className="recipe-polaroid">
+								<img
+									className="recipe-image"
+									src={recipe.image}
+									alt={recipe.title || "Recipe"}
+								/>
+								{stockBadge}
+							</div>
 						)}
 						<div className="recipe-title-row">
 							<button className="recipe-title" onClick={() => setViewing(recipe)}>
@@ -326,13 +358,10 @@ function Recipes() {
 								</button>
 							</div>
 						</div>
-						{recipe.total > 0 && (
-							<p className={recipe.missing ? "recipe-stock missing" : "recipe-stock"}>
-								{recipe.missing ? `Missing ${recipe.missing}` : "Ready to make"}
-							</p>
-						)}
+						{!recipe.image && stockBadge}
 					</li>
-				))}
+					);
+				})}
 			</ul>
 			{viewing && <div className="app-flash" />}
 			<dialog
@@ -404,7 +433,7 @@ function Recipes() {
 						{viewing.ingredients && (
 							<>
 								<h3>Ingredients</h3>
-								<MDEditor.Markdown source={viewing.ingredients} />
+								<MDEditor.Markdown source={annotateStock(viewing.ingredients, inStock)} />
 							</>
 						)}
 						{viewing.instructions && (

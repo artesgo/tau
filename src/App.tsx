@@ -5,15 +5,15 @@ import { RecipesIcon } from "./icons/RecipesIcon";
 import Home from "./views/Home";
 import Recipes from "./views/Recipes";
 
-type View = "In the Fridge" | "Recipes";
+type View = "In the Pantry" | "Recipes";
 
 const VIEWS: { title: View; icon: ComponentType }[] = [
-	{ title: "In the Fridge", icon: HomeIcon },
+	{ title: "In the Pantry", icon: HomeIcon },
 	{ title: "Recipes", icon: RecipesIcon },
 ];
 
 function App() {
-	const [view, setView] = useState<View>("In the Fridge");
+	const [view, setView] = useState<View>("In the Pantry");
 
 	useEffect(() => {
 		const block = (e: MouseEvent) => e.preventDefault();
@@ -49,7 +49,7 @@ function App() {
 			</nav>
 			<main className="container">
 				{/* kept mounted so unsaved recipe drafts survive view switches */}
-				<div hidden={view !== "In the Fridge"}>
+				<div hidden={view !== "In the Pantry"}>
 					<Home />
 				</div>
 				<div hidden={view !== "Recipes"}>

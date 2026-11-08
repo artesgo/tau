@@ -1,3 +1,4 @@
+mod ingredients;
 mod recipes;
 
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
@@ -15,7 +16,13 @@ pub fn run() {
             recipes::get_recipes,
             recipes::add_recipe,
             recipes::update_recipe,
-            recipes::delete_recipe
+            recipes::delete_recipe,
+            ingredients::get_ingredients,
+            ingredients::add_category,
+            ingredients::add_ingredient,
+            ingredients::move_ingredient,
+            ingredients::rename_ingredient,
+            ingredients::delete_ingredient
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

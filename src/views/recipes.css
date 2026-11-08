@@ -135,7 +135,8 @@
   margin: 0.5rem 0 0;
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 0.78em;
+  font-family: "Segoe Script", "Comic Sans MS", cursive;
+  font-size: 0.9em;
   font-weight: 600;
   background-color: #e3f4e6;
   color: #1c6b2a;
@@ -146,6 +147,29 @@
   color: #a12622;
 }
 
+.recipe-polaroid {
+  position: relative;
+  margin-bottom: 0.85rem;
+  transform: rotate(-1.2deg);
+}
+
+.recipe-list li:nth-child(even) .recipe-polaroid {
+  transform: rotate(1.2deg);
+}
+
+/* caption written on the white strip at the bottom of the photo */
+.recipe-polaroid .recipe-stock {
+  position: absolute;
+  left: 50%;
+  bottom: 0.55rem;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  white-space: nowrap;
+  transform: translateX(-50%) rotate(-3deg);
+}
+
 .recipe-image {
   display: block;
   box-sizing: border-box;
@@ -153,16 +177,11 @@
   height: 200px;
   object-fit: cover;
   padding: 0.65rem 0.65rem 2.2rem;
-  margin-bottom: 0.85rem;
+  margin-bottom: 0;
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 3px;
   background-color: #ffffff;
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
-  transform: rotate(-1.2deg);
-}
-
-.recipe-list li:nth-child(even) .recipe-image {
-  transform: rotate(1.2deg);
 }
 
 .recipe-hero {
