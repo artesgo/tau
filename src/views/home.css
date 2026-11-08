@@ -1,0 +1,78 @@
+.fridge {
+  max-width: 720px;
+  margin: 0 auto;
+  text-align: left;
+}
+
+.fridge h1 {
+  text-align: center;
+  margin: 0 0 1rem;
+}
+
+.fridge-search {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 1rem;
+}
+
+.fridge-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.fridge-category {
+  padding: 1rem;
+  border-radius: 8px;
+  background-color: #ffffff;
+  box-shadow: 0 2px 2px rgba(0, 0, 0, 0.2);
+}
+
+.fridge-category h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.05em;
+}
+
+.fridge-category ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fridge-category li {
+  margin: 0.15rem 0;
+}
+
+.fridge-category label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.fridge-category input[type="checkbox"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  accent-color: #396cd8;
+  box-shadow: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .fridge-category {
+    background-color: #0f0f0f98;
+  }
+}
+
+.flex {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.in-stock-only {
+  white-space: nowrap;
+}

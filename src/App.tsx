@@ -1,36 +1,60 @@
-import { useState } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import "./App.css";
+import { HomeIcon } from "./icons/HomeIcon";
+import { RecipesIcon } from "./icons/RecipesIcon";
 import Home from "./views/Home";
 import Recipes from "./views/Recipes";
 
-function App() {
-  let [view, setView] = useState('Home')
+type View = "In the Fridge" | "Recipes";
 
-	const VIEWS: { link: string; title: string; icon: string }[] = [
-		{ link: "home", title: "Home", icon: "A" },
-		{ link: "recipes", title: "Recipes", icon: "B" },
-	];
-	
-	document.addEventListener("contextmenu", (e) => e.preventDefault());
+const VIEWS: { title: View; icon: ComponentType }[] = [
+	{ title: "In the Fridge", icon: HomeIcon },
+	{ title: "Recipes", icon: RecipesIcon },
+];
+
+function App() {
+	const [view, setView] = useState<View>("In the Fridge");
+
+	useEffect(() => {
+		const block = (e: MouseEvent) => e.preventDefault();
+		document.addEventListener("contextmenu", block);
+		return () => document.removeEventListener("contextmenu", block);
+	}, []);
+
+	// markdown editor picks up its dark theme from this attribute
+	useEffect(() => {
+		const mq = matchMedia("(prefers-color-scheme: dark)");
+		const apply = () => {
+			document.body.dataset.colorMode = mq.matches ? "dark" : "light";
+		};
+		apply();
+		mq.addEventListener("change", apply);
+		return () => mq.removeEventListener("change", apply);
+	}, []);
 
 	return (
 		<>
-			<nav className="navbar">
-				{VIEWS.map((view: { link: string; title: string; icon: string }) => (
+			<nav className="navbar" aria-label="Main">
+				{VIEWS.map(({ title, icon: Icon }) => (
 					<button
-						key={view.link}
-						onClick={(e) => {
-							setView(view.title);
-							e.preventDefault();
-						}}
+						key={title}
+						className={view === title ? "active" : ""}
+						aria-current={view === title ? "page" : undefined}
+						onClick={() => setView(title)}
 					>
-						{view.title}
+						<Icon />
+						<span className="nav-label">{title}</span>
 					</button>
 				))}
 			</nav>
 			<main className="container">
-				{view === "Home" && <Home />}
-				{view === "Recipes" && <Recipes />}
+				{/* kept mounted so unsaved recipe drafts survive view switches */}
+				<div hidden={view !== "In the Fridge"}>
+					<Home />
+				</div>
+				<div hidden={view !== "Recipes"}>
+					<Recipes />
+				</div>
 			</main>
 		</>
 	);
