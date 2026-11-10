@@ -1,7 +1,8 @@
-use std::{fs, path::PathBuf};
+use std::{fs, io::Write, path::PathBuf};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
+use tauri_plugin_fs::{FilePath, FsExt, OpenOptions};
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Recipe {
@@ -128,12 +129,22 @@ pub fn export_recipes(app: AppHandle, path: String, ids: Vec<u64>) -> Result<(),
     let book = load(&app)?;
     let out = RecipeBook { recipes: book.subset(&ids) };
     let raw = serde_json::to_string_pretty(&out).map_err(|e| e.to_string())?;
-    fs::write(path, raw).map_err(|e| e.to_string())
+    // dialog returns content:// URIs on Android; std::fs can't open those
+    let mut opts = OpenOptions::new();
+    opts.write(true).create(true).truncate(true);
+    let mut file = app
+        .fs()
+        .open(path.parse::<FilePath>().unwrap(), opts)
+        .map_err(|e| e.to_string())?;
+    file.write_all(raw.as_bytes()).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 pub fn import_recipes(app: AppHandle, path: String) -> Result<usize, String> {
-    let raw = fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let raw = app
+        .fs()
+        .read_to_string(path.parse::<FilePath>().unwrap())
+        .map_err(|e| e.to_string())?;
     let incoming: RecipeBook = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
     let mut book = load(&app)?;
     let count = book.import(incoming.recipes);

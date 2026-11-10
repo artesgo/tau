@@ -4,8 +4,8 @@ import { HomeIcon } from "./icons/HomeIcon";
 import { RecipesIcon } from "./icons/RecipesIcon";
 import { StarIcon } from "./icons/StarIcon";
 import Home from "./views/Home";
-import Recipes from "./views/Recipes";
 import Ratings from "./views/Ratings";
+import Recipes from "./views/Recipes";
 
 type View = "In the Pantry" | "Recipes" | "Ratings";
 
@@ -36,7 +36,7 @@ function App() {
 	}, []);
 
 	return (
-		<>
+		<div className="app">
 			<nav className="navbar" aria-label="Main">
 				{VIEWS.map(({ title, icon: Icon }) => (
 					<button
@@ -60,7 +60,7 @@ function App() {
 				</div>
 				{view === "Ratings" && <Ratings />}
 			</main>
-		</>
+		</div>
 	);
 }
 

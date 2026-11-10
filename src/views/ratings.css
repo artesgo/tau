@@ -160,6 +160,12 @@
   color: #f5b301;
 }
 
+@media (max-width: 700px) {
+  .ratings-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (prefers-color-scheme: dark) {
   .people li,
   .rating-list li,

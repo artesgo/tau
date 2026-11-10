@@ -116,6 +116,12 @@
   box-shadow: none;
 }
 
+@media (max-width: 700px) {
+  .fridge-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (prefers-color-scheme: dark) {
   .fridge-category {
     background-color: #0f0f0f98;

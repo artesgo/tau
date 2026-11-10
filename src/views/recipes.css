@@ -301,6 +301,21 @@
   max-width: none;
 }
 
+@media (max-width: 700px) {
+  .recipe-list {
+    grid-template-columns: 1fr;
+  }
+
+  .recipe-header,
+  .recipe-header-actions {
+    flex-wrap: wrap;
+  }
+
+  .recipe-header-actions {
+    width: 100%;
+  }
+}
+
 @media (prefers-color-scheme: dark) {
   .recipe-list li {
     background-color: #0f0f0f98;
