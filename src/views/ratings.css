@@ -1,4 +1,5 @@
 .ratings {
+  width: 100%;
   max-width: 720px;
   margin: 0 auto;
   text-align: left;
@@ -162,7 +163,28 @@
 
 @media (max-width: 700px) {
   .ratings-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ratings h1 {
+    margin-bottom: 0.5rem;
+  }
+
+  .ratings-add {
+    margin-bottom: 0.5rem;
+  }
+
+  .people {
+    margin-bottom: 0.75rem;
+  }
+
+  .ratings-recipes {
+    max-height: 16vh;
+  }
+
+  .ratings-image {
+    max-height: 13vh;
+    margin-bottom: 0.5rem;
   }
 }
 

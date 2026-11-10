@@ -253,6 +253,7 @@ input, textarea, [contenteditable='true'] {
 
   main.container {
     margin-left: 0;
+    padding-top: 1rem;
     padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
   }
 }

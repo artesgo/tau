@@ -118,7 +118,7 @@
 
 @media (max-width: 700px) {
   .fridge-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -138,6 +138,6 @@
   white-space: nowrap;
 }
 
-space-between {
+.space-between {
   justify-content: space-between;
 }
