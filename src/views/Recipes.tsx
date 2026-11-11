@@ -11,6 +11,8 @@ import { ExportIcon } from "../icons/ExportIcon";
 import { loadCart, saveCart } from "./cart";
 import { isBackdropClick } from "./dialog";
 import { HISTORY_KEY, historyLine, loadHistory, recordCook } from "./history";
+import { ListEditor } from "./ListEditor";
+import { compactList } from "./list";
 import "./recipes.css";
 import {
 	annotateStock,
@@ -301,13 +303,19 @@ function Recipes() {
 	const save = async (e: FormEvent) => {
 		e.preventDefault();
 		if (!form.title.trim()) return;
+		// blank editor rows must not reach the stored markdown
+		const payload = {
+			...form,
+			ingredients: compactList(form.ingredients),
+			instructions: compactList(form.instructions),
+		};
 		try {
 			if (editingId === null) {
-				await invoke("add_recipe", form);
+				await invoke("add_recipe", payload);
 				setNewDraft(null);
 			} else {
 				const id = editingId;
-				await invoke("update_recipe", { recipe: { id, ...form } });
+				await invoke("update_recipe", { recipe: { id, ...payload } });
 				setDrafts((all) => {
 					const next = { ...all };
 					delete next[id];
@@ -417,14 +425,6 @@ function Recipes() {
 		<>
 			<div className="recipe-header">
 				<h1>Recipes</h1>
-				<input
-					className="recipe-search"
-					type="search"
-					placeholder="Search recipes"
-					aria-label="Search recipes"
-					value={query}
-					onChange={(e) => setQuery(e.target.value)}
-				/>
 				<div className="recipe-header-actions">
 					<button onClick={openImport}>Import</button>
 					<button
@@ -433,6 +433,16 @@ function Recipes() {
 					>
 						Export all
 					</button>
+				</div>
+				<div className="recipe-header-actions">
+					<input
+						className="recipe-search"
+						type="search"
+						placeholder="Search recipes"
+						aria-label="Search recipes"
+						value={query}
+						onChange={(e) => setQuery(e.target.value)}
+					/>
 					<button onClick={openAdd}>Add recipe</button>
 				</div>
 			</div>
@@ -486,7 +496,8 @@ function Recipes() {
 											title="Export"
 											onClick={(e) => {
 												e.stopPropagation();
-												requestExport([recipe.id], exportFileName(recipe));											}}
+												requestExport([recipe.id], exportFileName(recipe));
+											}}
 										>
 											<ExportIcon />
 										</button>
@@ -555,19 +566,17 @@ function Recipes() {
 						value={form.title}
 						onChange={(e) => updateForm({ title: e.target.value })}
 					/>
-					<MDEditor
+					<h3>Ingredients</h3>
+					<ListEditor
+						label="Ingredient"
 						value={form.ingredients}
-						onChange={(value) => updateForm({ ingredients: value ?? "- []" })}
-						preview="edit"
-						height={160}
-						placeholder="Ingredients (markdown)"
+						onChange={(ingredients) => updateForm({ ingredients })}
 					/>
-					<MDEditor
+					<h3>Instructions</h3>
+					<ListEditor
+						label="Instruction"
 						value={form.instructions}
-						onChange={(value) => updateForm({ instructions: value ?? "- []" })}
-						preview="edit"
-						height={180}
-						placeholder="Instructions (markdown)"
+						onChange={(instructions) => updateForm({ instructions })}
 					/>
 					<div className="row">
 						<button type="submit">

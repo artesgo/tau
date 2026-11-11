@@ -101,11 +101,6 @@
   color: #d33;
 }
 
-.fridge dialog .row {
-  display: flex;
-  gap: 0.5rem;
-}
-
 .fridge-category input[type="checkbox"] {
   flex: none;
   width: 16px;
@@ -128,9 +123,10 @@
   }
 }
 
-.flex {
+.half-flex {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 1rem;
 }
 

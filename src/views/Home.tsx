@@ -3,9 +3,9 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CartIcon } from "../icons/CartIcon";
 import { DeleteIcon } from "../icons/DeleteIcon";
 import { EditIcon } from "../icons/EditIcon";
-import "./home.css";
 import { loadCart, saveCart } from "./cart";
 import { isBackdropClick } from "./dialog";
+import "./home.css";
 import { CATALOG_EVENT, loadStock, notifyPantry, PANTRY_EVENT, saveStock, type Category } from "./stock";
 
 function Home() {
@@ -153,9 +153,9 @@ function Home() {
 	return (
 		<div className="fridge">
 			<h1>In the Pantry</h1>
-			<div className="flex">
+			<div className="half-flex">
 				<input
-					className="fridge-search"
+					className="fridge-search "
 					type="search"
 					placeholder="Search ingredients"
 					aria-label="Search ingredients"
@@ -171,7 +171,7 @@ function Home() {
 					In Stock Only
 				</label>
 			</div>
-			<form className="fridge-add" onSubmit={addCategory}>
+			<form className="fridge-add half-flex" onSubmit={addCategory}>
 				<input
 					placeholder="New category"
 					aria-label="New category"
@@ -285,8 +285,8 @@ function Home() {
 					<>
 						<h2 id="move-title">Ingredient already exists</h2>
 						<p>
-							<strong>{pendingMove.name}</strong> is already in {pendingMove.from.name}. Move it
-							to {pendingMove.to.name}?
+							<strong>{pendingMove.name}</strong> is already in{" "}
+							{pendingMove.from.name}. Move it to {pendingMove.to.name}?
 						</p>
 						<div className="row">
 							<button onClick={confirmMove}>Move</button>

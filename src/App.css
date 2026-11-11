@@ -44,6 +44,12 @@
 .row {
   display: flex;
   justify-content: center;
+  gap: 0.5rem;
+}
+
+/* one control centers, two split the line in half, three split in thirds */
+.row > button {
+  flex: 1;
 }
 
 a {

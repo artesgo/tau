@@ -25,13 +25,42 @@
   margin: 0 auto 1.5rem;
 }
 
-.recipe-form textarea {
-  min-height: 80px;
-  resize: vertical;
+.list-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  text-align: left;
 }
 
-.recipe-form .row {
-  gap: 0.5rem;
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.list-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.35em 0.7em;
+}
+
+/* steps under a section title sit slightly right of it */
+.list-row.indented {
+  margin-left: 1rem;
+}
+
+.list-section-input {
+  font-weight: 600;
+}
+
+.list-row .icon-button {
+  flex: none;
+  padding: 0.35rem;
+}
+
+.list-row .icon-button svg {
+  width: 14px;
+  height: 14px;
 }
 
 .recipe-list {
