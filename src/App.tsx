@@ -1,22 +1,26 @@
 import { useEffect, useState, type ComponentType } from "react";
 import "./App.css";
+import { CartIcon } from "./icons/CartIcon";
 import { HomeIcon } from "./icons/HomeIcon";
 import { RecipesIcon } from "./icons/RecipesIcon";
 import { StarIcon } from "./icons/StarIcon";
 import Home from "./views/Home";
 import Ratings from "./views/Ratings";
 import Recipes from "./views/Recipes";
+import Shopping, { useShoppingCount } from "./views/Shopping";
 
-type View = "In the Pantry" | "Recipes" | "Ratings";
+type View = "In the Pantry" | "Recipes" | "Ratings" | "Shopping";
 
 const VIEWS: { title: View; icon: ComponentType }[] = [
 	{ title: "In the Pantry", icon: HomeIcon },
 	{ title: "Recipes", icon: RecipesIcon },
 	{ title: "Ratings", icon: StarIcon },
+	{ title: "Shopping", icon: CartIcon },
 ];
 
 function App() {
 	const [view, setView] = useState<View>("In the Pantry");
+	const shoppingCount = useShoppingCount();
 
 	useEffect(() => {
 		const block = (e: MouseEvent) => e.preventDefault();
@@ -45,7 +49,12 @@ function App() {
 						aria-current={view === title ? "page" : undefined}
 						onClick={() => setView(title)}
 					>
-						<Icon />
+						<span className="nav-icon">
+							<Icon />
+							{title === "Shopping" && shoppingCount > 0 && (
+								<span className="nav-badge">{shoppingCount}</span>
+							)}
+						</span>
 						<span className="nav-label">{title}</span>
 					</button>
 				))}
@@ -59,6 +68,7 @@ function App() {
 					<Recipes />
 				</div>
 				{view === "Ratings" && <Ratings />}
+				{view === "Shopping" && <Shopping />}
 			</main>
 		</div>
 	);

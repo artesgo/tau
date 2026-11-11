@@ -1,11 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { CartIcon } from "../icons/CartIcon";
 import { DeleteIcon } from "../icons/DeleteIcon";
 import { EditIcon } from "../icons/EditIcon";
 import "./home.css";
-import { loadStock, STOCK_KEY } from "./stock";
-
-type Category = { id: number; name: string; items: string[] };
+import { loadCart, saveCart } from "./cart";
+import { isBackdropClick } from "./dialog";
+import { CATALOG_EVENT, loadStock, notifyPantry, PANTRY_EVENT, saveStock, type Category } from "./stock";
 
 function Home() {
 	const [categories, setCategories] = useState<Category[]>([]);
@@ -40,18 +41,37 @@ function Home() {
 		refresh();
 	}, []);
 
+	// the shopping list can create categories and ingredients in the pantry
+	useEffect(() => {
+		window.addEventListener(CATALOG_EVENT, refresh);
+		return () => window.removeEventListener(CATALOG_EVENT, refresh);
+	}, []);
+
 	// shortcut: selections live in this webview's localStorage, so they are per
 	// origin and lost if the webview data is cleared; move to a JSON file if it
 	// must be shareable with the backend.
 	useEffect(() => {
-		localStorage.setItem(STOCK_KEY, JSON.stringify(stocked));
+		// stock changes what recipes are missing, so the shopping badge follows
+		saveStock(stocked);
 	}, [stocked]);
+
+	// another view (shopping) can mark items in stock; follow the map it sends
+	useEffect(() => {
+		const sync = (e: Event) => {
+			const next = (e as CustomEvent<Record<string, boolean> | undefined>).detail;
+			if (next) setStocked(next);
+		};
+		window.addEventListener(PANTRY_EVENT, sync);
+		return () => window.removeEventListener(PANTRY_EVENT, sync);
+	}, []);
 
 	const run = async (command: string, args?: Record<string, unknown>) => {
 		try {
 			await invoke(command, args);
 			setError("");
 			await refresh();
+			// pantry edits change what recipes can map to; keep the badge live
+			notifyPantry();
 			return true;
 		} catch (e) {
 			setError(String(e));
@@ -83,6 +103,13 @@ function Home() {
 		}
 		run("add_ingredient", { categoryId: category.id, name });
 		setNewItems((all) => ({ ...all, [category.id]: "" }));
+	};
+
+	// put the pantry item on the shopping list unless it is already there
+	const addToCart = (name: string, category: Category) => {
+		const cart = loadCart();
+		if (cart.some((item) => item.name.toLowerCase() === name.toLowerCase())) return;
+		saveCart([...cart, { name, category: category.name }]);
 	};
 
 	const confirmMove = async () => {
@@ -193,6 +220,14 @@ function Home() {
 										<div>
 											<button
 												className="item-action"
+												aria-label={`Add ${item} to cart`}
+												title="Add to cart"
+												onClick={() => addToCart(item, category)}
+											>
+												<CartIcon />
+											</button>
+											<button
+												className="item-action"
 												aria-label={`Rename ${item}`}
 												title="Rename"
 												onClick={() =>
@@ -244,7 +279,7 @@ function Home() {
 				className="recipe-modal"
 				aria-labelledby="move-title"
 				onClose={() => setPendingMove(null)}
-				onClick={(e) => e.target === e.currentTarget && setPendingMove(null)}
+				onClick={(e) => isBackdropClick(e) && setPendingMove(null)}
 			>
 				{pendingMove && (
 					<>

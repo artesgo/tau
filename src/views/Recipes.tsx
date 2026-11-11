@@ -4,11 +4,23 @@ import { open, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import MDEditor from "@uiw/react-md-editor/nohighlight";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { createPortal } from "react-dom";
+import { CloseIcon } from "../icons/CloseIcon";
 import { DeleteIcon } from "../icons/DeleteIcon";
 import { EditIcon } from "../icons/EditIcon";
 import { ExportIcon } from "../icons/ExportIcon";
+import { loadCart, saveCart } from "./cart";
+import { isBackdropClick } from "./dialog";
+import { HISTORY_KEY, historyLine, loadHistory, recordCook } from "./history";
 import "./recipes.css";
-import { loadStock } from "./stock";
+import {
+	annotateStock,
+	loadStock,
+	missingItems,
+	notifyPantry,
+	stockStatus,
+	stockedNames,
+	type Category,
+} from "./stock";
 
 type Recipe = {
 	id: number;
@@ -24,47 +36,11 @@ const NEW_ID = -1;
 
 type Draft = typeof EMPTY;
 
-const TASK_LINE = /^\s*[-*]\s*\[[ xX]\]\s*/;
-
 const JSON_FILTERS = [{ name: "Recipe JSON", extensions: ["json"] }];
 
 // recipe titles can contain characters a file name cannot
 function exportFileName(recipe: Recipe) {
 	return `${recipe.title.replace(/[^\w\- ]+/g, "").trim() || "recipe"}.json`;
-}
-
-// only markdown task list lines ("- [ ] item") count as ingredients
-function stockLines(ingredients: string, inStock: string[]) {
-	return ingredients.split("\n").map((raw) => {
-		const match = raw.match(TASK_LINE);
-		const line = match ? raw.slice(match[0].length).trim().toLowerCase() : "";
-		return {
-			raw,
-			matched: !!match,
-			stocked:
-				!!match &&
-				inStock.some((name) => line.includes(name) || line.includes(name.replace(/s$/, ""))),
-		};
-	});
-}
-
-function stockStatus(ingredients: string, inStock: string[]) {
-	const lines = stockLines(ingredients, inStock).filter(({ matched }) => matched);
-	// shortcut: lines match on substrings with a trailing "s" ignored, so
-	// "bananas" matches "banana" but irregular plurals and quantities do not;
-	// parse ingredient names properly if that starts mattering.
-	const missing = lines.filter(({ stocked }) => !stocked).length;
-	// recipes with no ingredient lines sort last instead of looking ready
-	return { missing: lines.length ? missing : Number.POSITIVE_INFINITY, total: lines.length };
-}
-
-// view modal ticks the task list boxes to match what is in stock
-function annotateStock(ingredients: string, inStock: string[]) {
-	return stockLines(ingredients, inStock)
-		.map(({ raw, matched, stocked }) =>
-			matched ? raw.replace(/\[[ xX]\]/, stocked ? "[x]" : "[ ]") : raw,
-		)
-		.join("\n");
 }
 
 // recipes.json holds the image inline, so downscale before base64-encoding it
@@ -98,13 +74,20 @@ function Recipes() {
 	const [newDraft, setNewDraft] = useState<Draft | null>(null);
 	const [formOpen, setFormOpen] = useState(false);
 	const [viewing, setViewing] = useState<Recipe | null>(null);
+	const [history, setHistory] = useState(loadHistory);
+	const [showFloatClose, setShowFloatClose] = useState(false);
 	const [query, setQuery] = useState("");
 	const [error, setError] = useState("");
 	const [quitPrompt, setQuitPrompt] = useState(false);
 	const [saving, setSaving] = useState(false);
+	const [transfer, setTransfer] = useState<
+		{ mode: "import" } | { mode: "export"; ids: number[]; fileName: string } | null
+	>(null);
+	const [importText, setImportText] = useState("");
 	const dialogRef = useRef<HTMLDialogElement>(null);
 	const viewRef = useRef<HTMLDialogElement>(null);
 	const quitRef = useRef<HTMLDialogElement>(null);
+	const transferRef = useRef<HTMLDialogElement>(null);
 	const unsavedCount = Object.keys(drafts).length + (newDraft ? 1 : 0);
 	const hasUnsaved = unsavedCount > 0;
 
@@ -116,6 +99,19 @@ function Recipes() {
 			.then(setRecipes)
 			.catch((e) => setError(String(e)));
 	}, []);
+
+	// shortcut: cook history lives in this webview's localStorage like stock
+	// and ratings, so it is lost when webview data is cleared; move to the
+	// backend if that becomes a problem.
+	useEffect(() => {
+		localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+	}, [history]);
+
+	const cook = (recipe: Recipe) => {
+		// unsaved drafts share the id NEW_ID, so their cooks can't be told apart
+		if (recipe.id === NEW_ID) return;
+		setHistory((all) => recordCook(all, recipe.id));
+	};
 
 	// ask before the window closes if edits are still client-side
 	useEffect(() => {
@@ -152,8 +148,31 @@ function Recipes() {
 	useEffect(() => {
 		const dialog = viewRef.current;
 		if (!dialog) return;
-		if (viewing && !dialog.open) dialog.showModal();
+		if (viewing && !dialog.open) {
+			dialog.showModal();
+			// showModal focuses the first focusable control — the Close button
+			// at the bottom — and scrolls it into view; undo that scroll
+			dialog.scrollTop = 0;
+		}
 		if (!viewing && dialog.open) dialog.close();
+	}, [viewing]);
+
+	// the floating close X appears only while the bottom Close button is
+	// scrolled out of view; position:sticky keeps it pinned (see recipes.css)
+	useEffect(() => {
+		const dialog = viewRef.current;
+		if (!viewing || !dialog) return;
+		const update = () =>
+			setShowFloatClose(dialog.scrollHeight - dialog.scrollTop - dialog.clientHeight > 120);
+		update();
+		dialog.addEventListener("scroll", update, { passive: true });
+		// the hero image grows after open without firing any scroll event
+		const observer = new ResizeObserver(update);
+		for (const child of dialog.children) observer.observe(child);
+		return () => {
+			dialog.removeEventListener("scroll", update);
+			observer.disconnect();
+		};
 	}, [viewing]);
 
 	useEffect(() => {
@@ -163,25 +182,100 @@ function Recipes() {
 		if (!quitPrompt && dialog.open) dialog.close();
 	}, [quitPrompt]);
 
-	const refresh = () => invoke<Recipe[]>("get_recipes").then(setRecipes);
+	useEffect(() => {
+		const dialog = transferRef.current;
+		if (!dialog) return;
+		if (transfer && !dialog.open) dialog.showModal();
+		if (!transfer && dialog.open) dialog.close();
+	}, [transfer]);
 
-	const exportRecipes = async (ids: number[], fileName: string) => {
+	// the open recipe's missing ingredients, resolved against the pantry
+	// catalog; unmatched lines join the cart as uncategorized
+	const addToCart = async () => {
+		if (!viewing) return;
 		try {
-			const path = await saveDialog({ defaultPath: fileName, filters: JSON_FILTERS });
-			if (!path) return;
-			await invoke("export_recipes", { path, ids });
+			const categories = await invoke<Category[]>("get_ingredients");
+			const { items, unmapped } = missingItems(viewing.ingredients, categories, inStock);
+			const cart = loadCart();
+			const names = new Set(cart.map((item) => item.name.toLowerCase()));
+			for (const item of [...items, ...unmapped.map((name) => ({ name, category: null }))]) {
+				if (names.has(item.name.toLowerCase())) continue;
+				cart.push(item);
+				names.add(item.name.toLowerCase());
+			}
+			saveCart(cart);
+			setViewing(null);
 			setError("");
 		} catch (e) {
 			setError(String(e));
 		}
 	};
 
-	const importRecipes = async () => {
+	// backend reads after every save, delete and import flow through here, so
+	// this also tells the nav's shopping badge the recipes changed
+	const refresh = () =>
+		invoke<Recipe[]>("get_recipes").then((all) => {
+			setRecipes(all);
+			notifyPantry();
+		});
+
+	const requestExport = (ids: number[], fileName: string) => {
+		setError("");
+		setTransfer({ mode: "export", ids, fileName });
+	};
+
+	const copyExport = async () => {
+		if (transfer?.mode !== "export") return;
+		try {
+			const raw = await invoke<string>("export_recipes_json", { ids: transfer.ids });
+			await navigator.clipboard.writeText(raw);
+			setError("");
+			setTransfer(null);
+		} catch (e) {
+			setError(String(e));
+		}
+	};
+
+	const saveExport = async () => {
+		if (transfer?.mode !== "export") return;
+		try {
+			const path = await saveDialog({
+				defaultPath: transfer.fileName,
+				filters: JSON_FILTERS,
+			});
+			if (!path) return;
+			await invoke("export_recipes", { path, ids: transfer.ids });
+			setError("");
+			setTransfer(null);
+		} catch (e) {
+			setError(String(e));
+		}
+	};
+
+	const openImport = () => {
+		setError("");
+		setImportText("");
+		setTransfer({ mode: "import" });
+	};
+
+	const importFromFile = async () => {
 		try {
 			const path = await open({ multiple: false, filters: JSON_FILTERS });
 			if (typeof path !== "string") return;
 			await invoke("import_recipes", { path });
 			setError("");
+			setTransfer(null);
+			await refresh();
+		} catch (e) {
+			setError(String(e));
+		}
+	};
+
+	const importFromText = async () => {
+		try {
+			await invoke("import_recipes_json", { raw: importText });
+			setError("");
+			setTransfer(null);
 			await refresh();
 		} catch (e) {
 			setError(String(e));
@@ -271,13 +365,7 @@ function Recipes() {
 		}
 	};
 
-	const stocked = loadStock();
-	const inStock = [
-		"water", // tap water is always around
-		...Object.keys(stocked)
-			.filter((item) => stocked[item])
-			.map((item) => item.toLowerCase()),
-	];
+	const inStock = stockedNames(loadStock());
 
 	const items = [
 		...(newDraft
@@ -300,6 +388,14 @@ function Recipes() {
 		: items;
 	// fewest missing first so ready-to-make recipes sit at the top
 	const visible = [...matching].sort((a, b) => a.missing - b.missing);
+	// export all follows the search: only the saved recipes currently shown
+	const visibleIds = visible.filter((recipe) => recipe.id !== NEW_ID).map((recipe) => recipe.id);
+
+	const viewingMade = viewing ? historyLine(history[viewing.id]) : null;
+	// nothing to buy when every ingredient line is already in stock
+	const viewingReady = viewing
+		? stockStatus(viewing.ingredients, inStock).missing === 0
+		: false;
 
 	const saveAllAndQuit = async () => {
 		setSaving(true);
@@ -330,8 +426,13 @@ function Recipes() {
 					onChange={(e) => setQuery(e.target.value)}
 				/>
 				<div className="recipe-header-actions">
-					<button onClick={importRecipes}>Import</button>
-					<button onClick={() => exportRecipes([], "recipes.json")}>Export all</button>
+					<button onClick={openImport}>Import</button>
+					<button
+						onClick={() => requestExport(visibleIds, "recipes.json")}
+						disabled={!visibleIds.length}
+					>
+						Export all
+					</button>
 					<button onClick={openAdd}>Add recipe</button>
 				</div>
 			</div>
@@ -340,75 +441,83 @@ function Recipes() {
 			<ul className="recipe-list">
 				{visible.map((recipe) => {
 					const stockBadge = recipe.total > 0 && (
-						<p className={recipe.missing ? "recipe-stock missing" : "recipe-stock"}>
+						<p
+							className={
+								recipe.missing ? "recipe-stock missing" : "recipe-stock"
+							}
+						>
 							{recipe.missing ? `Missing ${recipe.missing}` : "Ready to make"}
 						</p>
 					);
+					const made = historyLine(history[recipe.id]);
 					return (
-					<li
-						key={recipe.id}
-						className={recipe.unsaved ? "unsaved" : undefined}
-						onClick={() => setViewing(recipe)}
-					>
-						{recipe.unsaved && (
-							<span className="construction-tape">
-								<span>Under construction</span>
-							</span>
-						)}
-						{recipe.image && (
-							<div className="recipe-polaroid">
-								<img
-									className="recipe-image"
-									src={recipe.image}
-									alt={recipe.title || "Recipe"}
-								/>
-								{stockBadge}
-							</div>
-						)}
-						<div className="recipe-title-row">
-							<button className="recipe-title" onClick={() => setViewing(recipe)}>
-								{recipe.title || "Untitled"}
-							</button>
-							<div className="recipe-actions">
-								{!recipe.unsaved && (
+						<li
+							key={recipe.id}
+							className={recipe.unsaved ? "unsaved" : undefined}
+							onClick={() => setViewing(recipe)}
+						>
+							{recipe.unsaved && (
+								<span className="construction-tape">
+									<span>Under construction</span>
+								</span>
+							)}
+							{recipe.image && (
+								<div className="recipe-polaroid">
+									<img
+										className="recipe-image"
+										src={recipe.image}
+										alt={recipe.title || "Recipe"}
+									/>
+									{stockBadge}
+								</div>
+							)}
+							<div className="recipe-title-row">
+								<button
+									className="recipe-title"
+									onClick={() => setViewing(recipe)}
+								>
+									{recipe.title || "Untitled"}
+								</button>
+								<div className="recipe-actions">
+									{!recipe.unsaved && (
+										<button
+											className="icon-button"
+											aria-label={`Export ${recipe.title || "untitled recipe"}`}
+											title="Export"
+											onClick={(e) => {
+												e.stopPropagation();
+												requestExport([recipe.id], exportFileName(recipe));											}}
+										>
+											<ExportIcon />
+										</button>
+									)}
 									<button
 										className="icon-button"
-										aria-label={`Export ${recipe.title || "untitled recipe"}`}
-										title="Export"
+										aria-label={`Edit ${recipe.title || "untitled recipe"}`}
+										title="Edit"
 										onClick={(e) => {
 											e.stopPropagation();
-											exportRecipes([recipe.id], exportFileName(recipe));
+											edit(recipe);
 										}}
 									>
-										<ExportIcon />
+										<EditIcon />
 									</button>
-								)}
-								<button
-									className="icon-button"
-									aria-label={`Edit ${recipe.title || "untitled recipe"}`}
-									title="Edit"
-									onClick={(e) => {
-										e.stopPropagation();
-										edit(recipe);
-									}}
-								>
-									<EditIcon />
-								</button>
-								<button
-									className="icon-button danger"
-									aria-label={`Delete ${recipe.title || "untitled recipe"}`}
-									title="Delete"
-									onClick={(e) => {
-										e.stopPropagation();
-										remove(recipe.id);
-									}}
-								>
-									<DeleteIcon />
-								</button>
+									<button
+										className="icon-button danger"
+										aria-label={`Delete ${recipe.title || "untitled recipe"}`}
+										title="Delete"
+										onClick={(e) => {
+											e.stopPropagation();
+											remove(recipe.id);
+										}}
+									>
+										<DeleteIcon />
+									</button>
+								</div>
 							</div>
-						</div>
-						{!recipe.image && stockBadge}
-					</li>
+							{!recipe.image && stockBadge}
+							{made && <p className="recipe-history">{made}</p>}
+						</li>
 					);
 				})}
 			</ul>
@@ -418,9 +527,11 @@ function Recipes() {
 				className="recipe-modal"
 				aria-labelledby="recipe-form-title"
 				onClose={() => setFormOpen(false)}
-				onClick={(e) => e.target === e.currentTarget && setFormOpen(false)}
+				onClick={(e) => isBackdropClick(e) && setFormOpen(false)}
 			>
-				<h2 id="recipe-form-title">{editingId === null ? "Add recipe" : "Edit recipe"}</h2>
+				<h2 id="recipe-form-title">
+					{editingId === null ? "Add recipe" : "Edit recipe"}
+				</h2>
 				<form className="recipe-form" onSubmit={save}>
 					<label className="image-picker">
 						<input type="file" accept="image/*" onChange={pickImage} />
@@ -446,20 +557,22 @@ function Recipes() {
 					/>
 					<MDEditor
 						value={form.ingredients}
-						onChange={(value) => updateForm({ ingredients: value ?? "" })}
+						onChange={(value) => updateForm({ ingredients: value ?? "- []" })}
 						preview="edit"
 						height={160}
 						placeholder="Ingredients (markdown)"
 					/>
 					<MDEditor
 						value={form.instructions}
-						onChange={(value) => updateForm({ instructions: value ?? "" })}
+						onChange={(value) => updateForm({ instructions: value ?? "- []" })}
 						preview="edit"
 						height={180}
 						placeholder="Instructions (markdown)"
 					/>
 					<div className="row">
-						<button type="submit">{editingId === null ? "Add recipe" : "Save changes"}</button>
+						<button type="submit">
+							{editingId === null ? "Add recipe" : "Save changes"}
+						</button>
 						<button type="button" onClick={() => setFormOpen(false)}>
 							Cancel
 						</button>
@@ -471,18 +584,25 @@ function Recipes() {
 				className="recipe-modal"
 				aria-labelledby="recipe-view-title"
 				onClose={() => setViewing(null)}
-				onClick={(e) => e.target === e.currentTarget && setViewing(null)}
+				onClick={(e) => isBackdropClick(e) && setViewing(null)}
 			>
 				{viewing && (
 					<>
 						{viewing.image && (
-							<img className="recipe-hero" src={viewing.image} alt={viewing.title} />
+							<img
+								className="recipe-hero"
+								src={viewing.image}
+								alt={viewing.title}
+							/>
 						)}
 						<h2 id="recipe-view-title">{viewing.title}</h2>
+						{viewingMade && <p className="recipe-history">{viewingMade}</p>}
 						{viewing.ingredients && (
 							<>
 								<h3>Ingredients</h3>
-								<MDEditor.Markdown source={annotateStock(viewing.ingredients, inStock)} />
+								<MDEditor.Markdown
+									source={annotateStock(viewing.ingredients, inStock)}
+								/>
 							</>
 						)}
 						{viewing.instructions && (
@@ -492,7 +612,63 @@ function Recipes() {
 							</>
 						)}
 						<div className="row">
+							{viewing.id !== NEW_ID && (
+								<button onClick={() => cook(viewing)}>Cook it </button>
+							)}
 							<button onClick={() => setViewing(null)}>Close</button>
+							{!viewingReady && (
+								<button onClick={() => addToCart()}>Add To Cart</button>
+							)}
+						</div>
+						{showFloatClose && (
+							<button
+								className="floating-close"
+								aria-label="Close recipe"
+								onClick={() => setViewing(null)}
+							>
+								<CloseIcon />
+							</button>
+						)}
+					</>
+				)}
+			</dialog>
+			<dialog
+				ref={transferRef}
+				className="recipe-modal"
+				aria-labelledby="transfer-title"
+				onClose={() => setTransfer(null)}
+				onClick={(e) => isBackdropClick(e) && setTransfer(null)}
+			>
+				{transfer?.mode === "import" && (
+					<>
+						<h2 id="transfer-title">Import recipes</h2>
+						<p>Paste recipe JSON below, or choose a file.</p>
+						<textarea
+							className="recipe-import-text"
+							rows={12}
+							aria-label="Recipe JSON"
+							value={importText}
+							onChange={(e) => setImportText(e.target.value)}
+						/>
+						{error && <p className="error">{error}</p>}
+						<div className="row">
+							<button onClick={importFromText} disabled={!importText.trim()}>
+								Import
+							</button>
+							<button onClick={importFromFile}>Import file</button>
+							<button onClick={() => setTransfer(null)}>Cancel</button>
+						</div>
+					</>
+				)}
+				{transfer?.mode === "export" && (
+					<>
+						<h2 id="transfer-title">Export recipes</h2>
+						<p>Copy the JSON to the clipboard or save it to a file.</p>
+						{error && <p className="error">{error}</p>}
+						<div className="row">
+							<button onClick={copyExport}>Copy to clipboard</button>
+							<button onClick={saveExport}>Save to file</button>
+							<button onClick={() => setTransfer(null)}>Cancel</button>
 						</div>
 					</>
 				)}
@@ -505,7 +681,7 @@ function Recipes() {
 					aria-labelledby="quit-title"
 					onCancel={(e) => saving && e.preventDefault()}
 					onClose={() => setQuitPrompt(false)}
-					onClick={(e) => e.target === e.currentTarget && !saving && setQuitPrompt(false)}
+					onClick={(e) => isBackdropClick(e) && !saving && setQuitPrompt(false)}
 				>
 					<h2 id="quit-title">Unsaved changes</h2>
 					<p>
@@ -520,7 +696,11 @@ function Recipes() {
 							{saving ? "Saving…" : unsavedCount === 1 ? "Save" : "Save all"}
 						</button>
 						<button
-							onClick={() => getCurrentWindow().destroy().catch((e) => setError(String(e)))}
+							onClick={() =>
+								getCurrentWindow()
+									.destroy()
+									.catch((e) => setError(String(e)))
+							}
 							disabled={saving}
 						>
 							Discard

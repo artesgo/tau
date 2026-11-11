@@ -185,6 +185,30 @@ button {
   transition: opacity 0.15s ease, transform 0.15s ease;
 }
 
+/* wrapper anchors the badge to the icon in both the rail and bottom-bar layouts */
+.nav-icon {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.nav-badge {
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  min-width: 1rem;
+  height: 1rem;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background-color: #d33;
+  color: #ffffff;
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1rem;
+  text-align: center;
+}
+
 .navbar:hover .nav-label,
 .navbar:focus-within .nav-label {
   opacity: 1;
@@ -217,8 +241,9 @@ input, textarea, [contenteditable='true'] {
   user-select: text;
 }
 
-/* mobile: nav stays first in the DOM, only moves visually to the bottom */
-@media (max-width: 700px) {
+/* mobile: nav stays first in the DOM, only moves visually to the bottom;
+   max-height catches landscape phones, which are wider than 700px */
+@media (max-width: 700px), (max-height: 500px) {
   .navbar {
     inset: auto 0 0 0;
     width: 100%;

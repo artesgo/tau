@@ -153,6 +153,12 @@
   color: #a12622;
 }
 
+.recipe-history {
+  margin: 0.35rem 0 0;
+  font-size: 0.85em;
+  color: #666;
+}
+
 .recipe-polaroid {
   position: relative;
   margin-bottom: 0.85rem;
@@ -197,6 +203,43 @@
   object-fit: cover;
   border-radius: 8px;
   margin-bottom: 1rem;
+}
+
+/* floats over the recipe while the bottom Close button is out of view;
+   sticky, not absolute — absolutely positioned children scroll away with the
+   dialog's content, as verified in a browser repro */
+.floating-close {
+  position: sticky;
+  bottom: 0.75rem;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  margin: 0.75rem auto 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background-color: #396cd8;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+}
+
+.floating-close:hover,
+.floating-close:active {
+  background-color: #2f57b8;
+}
+
+.floating-close:focus-visible {
+  outline: 2px solid #24c8db;
+  outline-offset: 2px;
+}
+
+.floating-close svg {
+  width: 20px;
+  height: 20px;
 }
 
 .image-picker {
@@ -301,6 +344,16 @@
   max-width: none;
 }
 
+.recipe-import-text {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 0.75rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85em;
+  text-align: left;
+  resize: vertical;
+}
+
 @media (max-width: 700px) {
   .recipe-list {
     grid-template-columns: 1fr;
@@ -319,6 +372,10 @@
 @media (prefers-color-scheme: dark) {
   .recipe-list li {
     background-color: #0f0f0f98;
+  }
+
+  .recipe-history {
+    color: #aaa;
   }
 
   .recipe-modal {

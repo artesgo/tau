@@ -140,11 +140,27 @@ pub fn export_recipes(app: AppHandle, path: String, ids: Vec<u64>) -> Result<(),
 }
 
 #[tauri::command]
+pub fn export_recipes_json(app: AppHandle, ids: Vec<u64>) -> Result<String, String> {
+    let book = load(&app)?;
+    let out = RecipeBook { recipes: book.subset(&ids) };
+    serde_json::to_string_pretty(&out).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 pub fn import_recipes(app: AppHandle, path: String) -> Result<usize, String> {
     let raw = app
         .fs()
         .read_to_string(path.parse::<FilePath>().unwrap())
         .map_err(|e| e.to_string())?;
+    let incoming: RecipeBook = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+    let mut book = load(&app)?;
+    let count = book.import(incoming.recipes);
+    save(&app, &book)?;
+    Ok(count)
+}
+
+#[tauri::command]
+pub fn import_recipes_json(app: AppHandle, raw: String) -> Result<usize, String> {
     let incoming: RecipeBook = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
     let mut book = load(&app)?;
     let count = book.import(incoming.recipes);
