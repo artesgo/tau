@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "moo",
+  "productName": "recipecart",
   "version": "0.1.0",
-  "identifier": "com.jinzo.moo",
+  "identifier": "com.jinzo.recipecart",
   "build": {
 		"beforeDevCommand": "pnpm dev",
 		"devUrl": "http://localhost:1420",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-				"title": "moo",
+				"title": "Recipe Cart",
 				"width": 800,
 				"height": 600,
 				"devtools": false

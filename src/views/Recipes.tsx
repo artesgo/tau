@@ -4,7 +4,9 @@ import { open, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import MDEditor from "@uiw/react-md-editor/nohighlight";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { createPortal } from "react-dom";
+import { CartIcon } from "../icons/CartIcon";
 import { CloseIcon } from "../icons/CloseIcon";
+import { CookIcon } from "../icons/CookIcon";
 import { DeleteIcon } from "../icons/DeleteIcon";
 import { EditIcon } from "../icons/EditIcon";
 import { ExportIcon } from "../icons/ExportIcon";
@@ -77,7 +79,7 @@ function Recipes() {
 	const [formOpen, setFormOpen] = useState(false);
 	const [viewing, setViewing] = useState<Recipe | null>(null);
 	const [history, setHistory] = useState(loadHistory);
-	const [showFloatClose, setShowFloatClose] = useState(false);
+	const [showFloatingActions, setShowFloatingActions] = useState(false);
 	const [query, setQuery] = useState("");
 	const [error, setError] = useState("");
 	const [quitPrompt, setQuitPrompt] = useState(false);
@@ -159,13 +161,15 @@ function Recipes() {
 		if (!viewing && dialog.open) dialog.close();
 	}, [viewing]);
 
-	// the floating close X appears only while the bottom Close button is
-	// scrolled out of view; position:sticky keeps it pinned (see recipes.css)
+	// the floating action icons appear only while the bottom action row is
+	// scrolled out of view; position:sticky keeps them pinned (see recipes.css)
 	useEffect(() => {
 		const dialog = viewRef.current;
 		if (!viewing || !dialog) return;
 		const update = () =>
-			setShowFloatClose(dialog.scrollHeight - dialog.scrollTop - dialog.clientHeight > 120);
+			setShowFloatingActions(
+				dialog.scrollHeight - dialog.scrollTop - dialog.clientHeight > 120,
+			);
 		update();
 		dialog.addEventListener("scroll", update, { passive: true });
 		// the hero image grows after open without firing any scroll event
@@ -200,9 +204,10 @@ function Recipes() {
 			const { items, unmapped } = missingItems(viewing.ingredients, categories, inStock);
 			const cart = loadCart();
 			const names = new Set(cart.map((item) => item.name.toLowerCase()));
+			const recipe = viewing.title.trim() || "Untitled";
 			for (const item of [...items, ...unmapped.map((name) => ({ name, category: null }))]) {
 				if (names.has(item.name.toLowerCase())) continue;
-				cart.push(item);
+				cart.push({ ...item, recipe });
 				names.add(item.name.toLowerCase());
 			}
 			saveCart(cart);
@@ -622,21 +627,44 @@ function Recipes() {
 						)}
 						<div className="row">
 							{viewing.id !== NEW_ID && (
-								<button onClick={() => cook(viewing)}>Cook it </button>
+								<button onClick={() => cook(viewing)}>Cook</button>
 							)}
 							<button onClick={() => setViewing(null)}>Close</button>
 							{!viewingReady && (
-								<button onClick={() => addToCart()}>Add To Cart</button>
+								<button onClick={() => addToCart()}>Shop</button>
 							)}
 						</div>
-						{showFloatClose && (
-							<button
-								className="floating-close"
-								aria-label="Close recipe"
-								onClick={() => setViewing(null)}
-							>
-								<CloseIcon />
-							</button>
+						{showFloatingActions && (
+							<div className="floating-actions">
+								{viewing.id !== NEW_ID && (
+									<button
+										className="floating-action floating-cook"
+										aria-label="Cook"
+										title="Cook"
+										onClick={() => cook(viewing)}
+									>
+										<CookIcon />
+									</button>
+								)}
+								<button
+									className="floating-action"
+									aria-label="Close recipe"
+									title="Close recipe"
+									onClick={() => setViewing(null)}
+								>
+									<CloseIcon />
+								</button>
+								{!viewingReady && (
+									<button
+										className="floating-action floating-shop"
+										aria-label="Shop"
+										title="Shop"
+										onClick={() => addToCart()}
+									>
+										<CartIcon />
+									</button>
+								)}
+							</div>
 						)}
 					</>
 				)}

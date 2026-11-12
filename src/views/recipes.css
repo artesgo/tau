@@ -234,20 +234,26 @@
   margin-bottom: 1rem;
 }
 
-/* floats over the recipe while the bottom Close button is out of view;
+/* floats over the recipe while the bottom action row is out of view;
    sticky, not absolute — absolutely positioned children scroll away with the
    dialog's content, as verified in a browser repro */
-.floating-close {
+.floating-actions {
   position: sticky;
   bottom: 0.75rem;
   z-index: 2;
+  display: flex;
+  gap: 0.5rem;
+  width: max-content;
+  margin: 0.75rem auto 0;
+}
+
+.floating-action {
   display: flex;
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
   width: 44px;
   height: 44px;
-  margin: 0.75rem auto 0;
   padding: 0;
   border: none;
   border-radius: 50%;
@@ -256,17 +262,35 @@
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
 }
 
-.floating-close:hover,
-.floating-close:active {
+.floating-action:hover,
+.floating-action:active {
   background-color: #2f57b8;
 }
 
-.floating-close:focus-visible {
+.floating-action:focus-visible {
   outline: 2px solid #24c8db;
   outline-offset: 2px;
 }
 
-.floating-close svg {
+.floating-cook {
+  background-color: #c62828;
+}
+
+.floating-cook:hover,
+.floating-cook:active {
+  background-color: #a51f1f;
+}
+
+.floating-shop {
+  background-color: #2e7d32;
+}
+
+.floating-shop:hover,
+.floating-shop:active {
+  background-color: #256428;
+}
+
+.floating-action svg {
   width: 20px;
   height: 20px;
 }

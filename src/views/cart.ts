@@ -6,8 +6,14 @@ import { notifyPantry } from "./stock";
 export const CART_KEY = "shopping-cart";
 
 // category is the pantry category the item was matched to, or null while
-// the ingredient has not been found in the pantry yet
-export type CartItem = { name: string; category: string | null; checked?: boolean };
+// the ingredient has not been found in the pantry yet; recipe is the title
+// it was added from, absent for items added by hand from the pantry
+export type CartItem = {
+	name: string;
+	category: string | null;
+	checked?: boolean;
+	recipe?: string;
+};
 
 export function loadCart(): CartItem[] {
 	try {
@@ -18,7 +24,8 @@ export function loadCart(): CartItem[] {
 				!!item &&
 				typeof item.name === "string" &&
 				(item.category === null || typeof item.category === "string") &&
-				(item.checked === undefined || typeof item.checked === "boolean"),
+				(item.checked === undefined || typeof item.checked === "boolean") &&
+				(item.recipe === undefined || typeof item.recipe === "string"),
 		);
 	} catch {
 		return [];

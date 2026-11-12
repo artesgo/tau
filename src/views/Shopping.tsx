@@ -119,9 +119,13 @@ function Shopping() {
 		if (!category || !name) return;
 		try {
 			await invoke("add_ingredient", { categoryId, name });
+			const originalItem = cart.find((item) => item.name === original) ?? {
+				name: original,
+				category: null,
+			};
 			update([
 				...cart.filter((item) => item.name !== original),
-				{ name, category: category.name },
+				{ ...originalItem, name, category: category.name },
 			]);
 			setError("");
 			notifyCatalog();
@@ -137,10 +141,18 @@ function Shopping() {
 		}, {}),
 	);
 	const unmapped = cart.filter((item) => item.category === null);
+	// every recipe that contributed to the cart; a recipe disappears from
+	// here when its last ingredient is removed
+	const recipeNames = [
+		...new Set(cart.flatMap((item) => (item.recipe ? [item.recipe] : []))),
+	];
 
 	return (
 		<div className="shopping">
 			<h1>Shopping list</h1>
+			{recipeNames.length > 0 && (
+				<p className="shopping-recipe">Shopping for {recipeNames.join(", ")}</p>
+			)}
 			<div className="shopping-title">
 				<button type="button" onClick={finish} disabled={!cart.length}>
 					Finish
