@@ -6,7 +6,6 @@
 }
 
 .ratings h1 {
-  text-align: center;
   margin: 0 0 1rem;
 }
 
@@ -164,10 +163,6 @@
 @media (max-width: 700px) {
   .ratings-layout {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .ratings h1 {
-    margin-bottom: 0.5rem;
   }
 
   .ratings-add {

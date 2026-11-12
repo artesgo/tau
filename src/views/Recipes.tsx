@@ -11,8 +11,8 @@ import { ExportIcon } from "../icons/ExportIcon";
 import { loadCart, saveCart } from "./cart";
 import { isBackdropClick } from "./dialog";
 import { HISTORY_KEY, historyLine, loadHistory, recordCook } from "./history";
-import { ListEditor } from "./ListEditor";
 import { compactList } from "./list";
+import { ListEditor } from "./ListEditor";
 import "./recipes.css";
 import {
 	annotateStock,
@@ -422,9 +422,9 @@ function Recipes() {
 	};
 
 	return (
-		<>
+		<div className="recipe">
+			<h1>Recipes</h1>
 			<div className="recipe-header">
-				<h1>Recipes</h1>
 				<div className="recipe-header-actions">
 					<button onClick={openImport}>Import</button>
 					<button
@@ -721,7 +721,7 @@ function Recipes() {
 				</dialog>,
 				document.body,
 			)}
-		</>
+		</div>
 	);
 }
 

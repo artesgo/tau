@@ -1,8 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { loadCart, saveCart, type CartItem } from "./cart";
-import "./shopping.css";
 import { isBackdropClick } from "./dialog";
+import "./shopping.css";
 import { loadStock, notifyCatalog, PANTRY_EVENT, saveStock, type Category } from "./stock";
 
 // count of items to buy, shown on the nav; follows the cart on the event
@@ -140,8 +140,8 @@ function Shopping() {
 
 	return (
 		<div className="shopping">
+			<h1>Shopping list</h1>
 			<div className="shopping-title">
-				<h1>Shopping list</h1>
 				<button type="button" onClick={finish} disabled={!cart.length}>
 					Finish
 				</button>

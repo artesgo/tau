@@ -23,7 +23,7 @@
 
 .container {
   margin: 0;
-  padding-top: 10vh;
+  padding-top: 5vh;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -64,6 +64,50 @@ a:hover {
 
 h1 {
   text-align: center;
+  margin: 0 0 1rem
+}
+
+/* asymmetric Victorian flourish on both sides of page titles; the right one
+   is the same artwork mirrored */
+h1::before,
+h1::after {
+  content: "";
+  display: inline-block;
+  width: 3.25rem;
+  height: 0.85rem;
+  margin: 0 0.6rem;
+  vertical-align: middle;
+  background-color: currentColor;
+  opacity: 0.55;
+  -webkit-mask: url("./assets/ornaments/flourish.svg") no-repeat center / contain;
+  mask: url("./assets/ornaments/flourish.svg") no-repeat center / contain;
+}
+
+h1::after {
+  transform: scaleX(-1);
+}
+
+/* matching fleuron at either end of a dialog's action buttons */
+.row > button::before,
+.row > button::after {
+  content: "";
+  display: inline-block;
+  width: 0.5em;
+  height: 0.5em;
+  margin: 0 0.5em;
+  vertical-align: -0.04em;
+  background-color: currentColor;
+  opacity: 0.6;
+  -webkit-mask: url("./assets/ornaments/fleuron.svg") no-repeat center / contain;
+  mask: url("./assets/ornaments/fleuron.svg") no-repeat center / contain;
+}
+
+.row > button::after {
+  transform: scaleX(-1);
+}
+
+.row > button {
+  white-space: nowrap;
 }
 
 input,
@@ -284,7 +328,13 @@ input, textarea, [contenteditable='true'] {
 
   main.container {
     margin-left: 0;
-    padding-top: 1rem;
+    padding-top: 2rem;
     padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+
+  h1::before,
+  h1::after {
+    width: 1.7rem;
+    margin: 0 0.35rem;
   }
 }

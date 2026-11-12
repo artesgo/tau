@@ -7,8 +7,8 @@
   margin: 0 auto 1rem;
 }
 
-.recipe-header h1 {
-  margin: 0;
+.recipe h1 {
+  margin: 0 0 1rem;
 }
 
 .recipe-header-actions {
