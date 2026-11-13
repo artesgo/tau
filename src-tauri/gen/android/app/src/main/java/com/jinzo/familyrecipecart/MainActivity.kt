@@ -1,4 +1,4 @@
-package com.jinzo.moo
+package com.jinzo.familyrecipecart
 
 import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
